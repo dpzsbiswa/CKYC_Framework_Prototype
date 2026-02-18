@@ -1,0 +1,9 @@
+node_modules/
+.env
+dev.db
+dev.db-journal
+uploads/
+*.log
+.DS_Store
+coverage/
+.prisma/

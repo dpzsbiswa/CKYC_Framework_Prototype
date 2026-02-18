@@ -1,0 +1,209 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         String // CUSTOMER, REPORTING_ENTITY, REGISTRY_ADMIN, BFI, NID_ADMIN
+  name         String? // Full name for customers
+  isBlocked    Boolean  @default(false) @map("is_blocked")
+  blockRemarks String?  @map("block_remarks")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  customerProfile             CustomerProfile?
+  applications                Application[]
+  reportingEntityApplications Application[]        @relation("ReportingEntityApplications")
+  bfiAccessLogs               BfiAccessLog[]
+  bfiSavedKycs                BfiSavedKyc[]
+  auditLogs                   AuditLog[]
+  registryRecords             RegistryRecord[]
+  ocrProcessingEvents         OcrProcessingEvent[] @relation("OcrProcessingEvents")
+  notifications               Notification[]
+
+  @@map("users")
+}
+
+model CustomerProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique @map("user_id")
+  fullName  String   @map("full_name")
+  dob       String
+  phone     String
+  address   String
+  nidHash   String   @unique @map("nid_hash")
+  nidMasked String   @map("nid_masked")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("customer_profiles")
+}
+
+model NidRecord {
+  id               String   @id @default(cuid())
+  nidHash          String   @unique @map("nid_hash")
+  nidMasked        String   @map("nid_masked")
+  encryptedPayload String   @map("encrypted_payload")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@map("nid_records")
+}
+
+model Application {
+  id                String    @id @default(cuid())
+  customerUserId    String    @map("customer_user_id")
+  status            String    @default("DRAFT") // DRAFT, SUBMITTED, APPOINTMENT_BOOKED, RE_VERIFIED, SENT_TO_REGISTRY, APPROVED, REJECTED, REJECTED_BY_RE, KIN_ISSUED, UPDATED
+  reportingEntityId String?   @map("reporting_entity_id")
+  appointmentDate   DateTime? @map("appointment_date")
+  formData          String?   @map("form_data") // JSON string storing comprehensive form data
+  updatedFields     String?   @map("updated_fields") // JSON array storing field names that were updated
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  customerUser        User                 @relation(fields: [customerUserId], references: [id], onDelete: Cascade)
+  reportingEntity     User?                @relation("ReportingEntityApplications", fields: [reportingEntityId], references: [id])
+  documents           Document[]
+  registryRecord      RegistryRecord?
+  ocrProcessingEvents OcrProcessingEvent[] @relation("ApplicationOcrEvents")
+  notifications       Notification[]
+
+  @@map("applications")
+}
+
+model Document {
+  id            String   @id @default(cuid())
+  applicationId String   @map("application_id")
+  type          String // NID, SECONDARY
+  filepath      String
+  ocrJson       String?  @map("ocr_json")
+  ocrConfidence Float?   @map("ocr_confidence")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@map("documents")
+}
+
+model OtpCode {
+  id         String    @id @default(cuid())
+  email      String
+  codeHash   String    @map("code_hash")
+  purpose    String // REGISTER, RE_VERIFY
+  expiresAt  DateTime  @map("expires_at")
+  attempts   Int       @default(0)
+  verifiedAt DateTime? @map("verified_at")
+
+  @@map("otp_codes")
+}
+
+model RegistryRecord {
+  id             String    @id @default(cuid())
+  kin            String    @unique
+  customerUserId String    @map("customer_user_id")
+  status         String
+  verifiedAt     DateTime? @map("verified_at")
+  lastUpdatedAt  DateTime  @default(now()) @updatedAt @map("last_updated_at")
+  applicationId  String?   @unique @map("application_id")
+
+  customerUser User         @relation(fields: [customerUserId], references: [id])
+  application  Application? @relation(fields: [applicationId], references: [id])
+
+  @@map("registry_records")
+}
+
+model BfiAccessLog {
+  id        String   @id @default(cuid())
+  bfiUserId String   @map("bfi_user_id")
+  kin       String
+  action    String
+  timestamp DateTime @default(now())
+
+  bfiUser User @relation(fields: [bfiUserId], references: [id], onDelete: Cascade)
+
+  @@map("bfi_access_logs")
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorUserId  String?  @map("actor_user_id")
+  action       String
+  entityType   String   @map("entity_type")
+  entityId     String?  @map("entity_id")
+  metadataJson String?  @map("metadata_json")
+  timestamp    DateTime @default(now())
+
+  actorUser User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+model KinToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique @map("token_hash")
+  kin       String
+  expiresAt DateTime  @map("expires_at")
+  used      Boolean   @default(false)
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("kin_tokens")
+}
+
+model BfiSavedKyc {
+  id        String   @id @default(cuid())
+  bfiUserId String   @map("bfi_user_id")
+  kin       String
+  kycData   String   @map("kyc_data") // JSON string storing KYC details
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  bfiUser User @relation(fields: [bfiUserId], references: [id], onDelete: Cascade)
+
+  @@unique([bfiUserId, kin])
+  @@map("bfi_saved_kycs")
+}
+
+model OcrProcessingEvent {
+  id                String   @id @default(cuid())
+  userId            String?  @map("user_id") // User who initiated OCR (customer)
+  applicationId     String?  @map("application_id") // Optional - may not exist during validation
+  documentId        String?  @map("document_id") // Optional - link to Document record if created
+  type              String // VALIDATION, UPLOAD - to distinguish between validation and upload OCR
+  documentType      String   @map("document_type") // NID, SECONDARY
+  ocrConfidence     Float?   @map("ocr_confidence") // 0-100 percentage
+  ocrJson           String?  @map("ocr_json") // JSON string with OCR text and extracted fields
+  extractionSuccess Boolean  @default(false) @map("extraction_success") // Whether NID/document number was successfully extracted
+  validationMatch   Boolean? @map("validation_match") // Whether extracted value matched entered value (for validations)
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  user        User?        @relation("OcrProcessingEvents", fields: [userId], references: [id], onDelete: SetNull)
+  application Application? @relation("ApplicationOcrEvents", fields: [applicationId], references: [id], onDelete: SetNull)
+
+  @@map("ocr_processing_events")
+}
+
+model Notification {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  applicationId String?  @map("application_id")
+  type          String // KYC_UPDATE, APPLICATION_STATUS, etc.
+  title         String
+  message       String
+  isRead        Boolean  @default(false) @map("is_read")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}

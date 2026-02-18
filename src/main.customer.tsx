@@ -1,0 +1,53 @@
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AuthProvider } from '@/auth/AuthContext';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { Toaster } from '@/components/ui/toaster';
+import { Toaster as Sonner } from '@/components/ui/sonner';
+import { ProtectedRoute } from '@/auth/ProtectedRoute';
+
+// Customer pages
+import CustomerLogin from './pages/customer/CustomerLogin';
+import CustomerRegister from './pages/customer/Register';
+import OTPVerify from './pages/customer/OTPVerify';
+import CustomerDashboard from './pages/customer/Dashboard';
+import ApplicationForm from './pages/customer/ApplicationForm';
+import ApplicationFormComprehensive from './pages/customer/ApplicationFormComprehensive';
+import UploadDocuments from './pages/customer/UploadDocuments';
+import StatusTracker from './pages/customer/StatusTracker';
+import KinView from './pages/customer/KinView';
+import NotFound from './pages/NotFound';
+
+import './index.css';
+
+const queryClient = new QueryClient();
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Navigate to="/ckyc/customer" replace />} />
+              <Route path="/ckyc/customer" element={<CustomerLogin />} />
+              <Route path="/customer/register" element={<CustomerRegister />} />
+              <Route path="/customer/verify-otp" element={<OTPVerify />} />
+              <Route path="/customer/dashboard" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><CustomerDashboard /></ProtectedRoute>} />
+              <Route path="/customer/application/new" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><ApplicationForm /></ProtectedRoute>} />
+              <Route path="/customer/application/:id/edit" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><ApplicationFormComprehensive /></ProtectedRoute>} />
+              <Route path="/customer/application/:id/upload" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><UploadDocuments /></ProtectedRoute>} />
+              <Route path="/customer/status" element={<ProtectedRoute allowedRoles={['CUSTOMER']}><StatusTracker /></ProtectedRoute>} />
+              <Route path="/customer/kin" element={<KinView />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </TooltipProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  </React.StrictMode>,
+);
